@@ -18,20 +18,23 @@ Claude Code and is not affiliated with that site.
 At the prompt of a Claude Code terminal session:
 
 ```
-/plugin install codeshape --marketplace schulace/codeshape
+/plugin marketplace add schulace/claude-codeshape
+/plugin install codeshape@codeshape
 ```
 
 From a shell:
 
 ```bash
-claude plugin install codeshape --marketplace schulace/codeshape
+claude plugin marketplace add schulace/claude-codeshape
+claude plugin install codeshape@codeshape
 ```
 
 In the desktop app, where `/plugin` does not run: click **+** next to the prompt box, then
-**Plugins**, **Add marketplace** with `schulace/codeshape`, then **Add plugin**.
+**Plugins**, **Add marketplace** with `schulace/claude-codeshape`, then **Add plugin**.
 
-You can also install from a clone: `git clone https://github.com/schulace/codeshape` and
-then `claude plugin install codeshape --marketplace ./codeshape`.
+You can also install from a clone: `git clone https://github.com/schulace/claude-codeshape`,
+then `claude plugin marketplace add ./claude-codeshape` and
+`claude plugin install codeshape@codeshape`.
 
 ## Options
 
