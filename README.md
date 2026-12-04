@@ -1,9 +1,9 @@
-# codeshape
+# Codeshape
 
 A Claude Code plugin that draws Claude's replies the way code is drawn: one sentence per
-line, clauses that start with *because*, *which* or *but* indented under the sentence they
+line, clauses that start with _because_, _which_ or _but_ indented under the sentence they
 belong to, long parenthetical asides on lines of their own, and colors for the words that
-steer a sentence (negations like *not* and *never* in red, connectives in purple, names,
+steer a sentence (negations like _not_ and _never_ in red, connectives in purple, names,
 acronyms, numbers, quotes and inline code each in their own color).
 
 It only changes how replies are drawn. The stored transcript, `/copy` and exports keep
@@ -35,14 +35,19 @@ then `claude plugin install codeshape --marketplace ./codeshape`.
 
 ## Options
 
-- **Line width** (40, 56, 76 or 100 characters, default 76): how long a line may get before
-  a sentence is split into clauses and wrapped. Lines never get wider than the window.
+- **Clause split length** (40, 56, 76 or 100 characters, default 76): sentences longer than
+  this are split into clauses; shorter ones stay on one line. Lines wrap at the window's
+  width, with wrapped lines hanging under the start of their clause.
+- **Text size** (caption, footnote or body, default footnote): the size of the reshaped
+  text on the app's own type scale; body is the app's normal text size. The terminal has
+  one size and ignores this.
 
 ## Developing
 
-- `hooks/reshape.ts` is the engine: markdown parts, a lexer, sentences, asides, clauses
-  and line breaking, over a flat list of tokens with glue between them.
-- `hooks/register.tsx` draws the rows into the transcript.
+- `hooks/reshape.ts` is the engine: markdown parts, a lexer, sentences, asides and
+  clauses, over a flat list of tokens with glue between them, giving one row per clause.
+- `hooks/register.tsx` draws each row as a Box (indent guides and list marker on the left,
+  wrapping text on the right) and lets Claude Code lay it out.
 - `claude plugin validate .` and `claude plugin test .` check the plugin;
   `node --experimental-strip-types scripts/check-regex-examples.mjs` checks the example
   comment above every regex.

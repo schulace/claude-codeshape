@@ -3,12 +3,14 @@
 //
 // Pipeline: markdown parts -> lines grouped into blocks (headings, lists, prose) -> each
 // block's text lexed ONCE into a flat list of tokens -> sentences -> asides -> clauses ->
-// wrapped lines -> rows of tokens. Inline `code` and [links](href) are single tokens, so
-// nothing downstream can split them, and a link token carries its own href.
+// rows of tokens, one row per clause, aside, list item or short sentence. Inline `code` and
+// [links](href) are single tokens, so nothing downstream can split them, and a link token
+// carries its own href. Rows are not wrapped here: the surface lays each row out in a Box
+// and wraps it at the window's width (see register.tsx).
 //
 // The list follows the usual typesetting model (TeX's boxes and glue): every token is a box,
 // unbreakable, except glue, the space between two boxes and the only place a line can break.
-// Every split below (sentence, clause, wrapped line) happens at a glue and drops it.
+// Every split below (sentence, clause) happens at a glue and drops it.
 //
 // Written without `let`, loops or mutation: every function is a fold (reduce), a map/filter,
 // or a recursion over a destructured list. Folds that need "the element before" build their
@@ -47,9 +49,6 @@ const NEGATIONS = new Set(
   "not no never nor none nothing nobody nowhere cannot can't won't don't doesn't didn't isn't aren't wasn't weren't shouldn't wouldn't couldn't haven't hasn't hadn't without".split(
     " ",
   ),
-);
-const SOFT_BREAK = new Set(
-  "that to of in on for with about from into by as than like".split(" "),
 );
 // ✓ "Dr." "e.g." "see Fig." "U.S."   ✗ "Dr" "Drew." "the end."
 const ABBREVIATION =
@@ -263,7 +262,7 @@ const wordAfter = (tokens: readonly Token[], i: number): Token[] => {
   return end < 0 ? rest : rest.slice(0, end);
 };
 
-// A word as the clause and wrap rules see it; code and links are never keywords.
+// A word as the clause rules see it; code and links are never keywords.
 const wordKey = (word: readonly Token[]) =>
   word.some(isAtomic) ? "" : normalizeWord(textOf(word));
 
@@ -514,52 +513,7 @@ function splitClauses(tokens: readonly Token[]): Clause[] {
   return reversed(mergeTiny(endClause(scanned, scanned.nextDepth).clauses));
 }
 
-/* ---------------- 6. wrapping ---------------- */
-
-// Where a full line breaks: at the rightmost of its last 3 glues that comes before a weak word
-// (that, to, of…), so the weak word starts the next line; at its end when none does.
-const softBreak = (line: readonly Token[]): number => {
-  const pick = ([g, ...earlier]: readonly number[], looked = 0): number =>
-    match<number | undefined, number>(
-      g,
-      [
-        (glue) => (glue === undefined || looked >= 3 ? line.length : undefined),
-        (glue) =>
-          glue !== undefined && SOFT_BREAK.has(wordKey(wordAfter(line, glue)))
-            ? glue
-            : undefined,
-      ],
-      () => pick(earlier, looked + 1),
-    );
-  return pick(reversed(line.flatMap((t, i) => (isGlue(t) ? [i] : []))));
-};
-
-type WrapScan = {
-  readonly lines: readonly (readonly Token[])[]; // back to front
-  readonly line: readonly Token[];
-};
-
-// Greedy line breaking: a glue breaks the line when the word after it would not fit.
-function wrap(tokens: readonly Token[], width: number): (readonly Token[])[] {
-  if (lengthOf(tokens) <= width) return [tokens];
-  const { lines, line } = tokens.reduce<WrapScan>(
-    ({ lines, line }, t, i) => {
-      if (!isGlue(t)) return { lines, line: [...line, t] };
-      if (lengthOf(line) + 1 + lengthOf(wordAfter(tokens, i)) <= width)
-        return { lines, line: [...line, t] };
-      const at = softBreak(line);
-      const carried = line.slice(at + 1);
-      return {
-        lines: [line.slice(0, at), ...lines],
-        line: carried.length ? [...carried, GLUE] : [],
-      };
-    },
-    { lines: [], line: [] },
-  );
-  return reversed(line.length ? [line, ...lines] : lines);
-}
-
-/* ---------------- 7. the document ---------------- */
+/* ---------------- 6. the document ---------------- */
 
 // ✓ "- item" "* item" "• item" "12. item" "3) item"   ✗ "-item" "1.5 cups" "1234. item" "- "
 const LIST_LINE = /^\s*(?:[-*•‣▪◦]|\d{1,3}[.)])\s+\S/;
@@ -639,23 +593,15 @@ const startSentence = (tokens: readonly Token[]): Token[] => {
   );
 };
 
-// First line of a wrapped piece, then its continuation lines.
-const firstAndRest = <R>(
-  lines: readonly (readonly Token[])[],
-  first: (l: readonly Token[]) => R,
-  rest: (l: readonly Token[]) => R,
-): R[] => {
-  const [head, ...tail] = lines;
-  return head === undefined ? [] : [first(head), ...tail.map(rest)];
-};
-
 const BLANK: Row = { kind: "blank", indent: 0, tokens: [] };
 
-// Same as the original reshape(), minus HTML. `totalBlocks` lets a caller that splits a message
-// into several prose parts keep the "more than one block" heading rule of the whole message.
+// Same as the original reshape(), minus HTML and line wrapping. A sentence longer than
+// `splitLength` characters is split into clauses; a shorter one stays one row. `totalBlocks`
+// lets a caller that splits a message into several prose parts keep the "more than one block"
+// heading rule of the whole message.
 export function reshape(
   input: string,
-  maxLen: number,
+  splitLength: number,
   totalBlocks?: number,
 ): Row[] {
   const blocks = input
@@ -665,18 +611,14 @@ export function reshape(
     .filter(Boolean);
   const blockCount = totalBlocks ?? blocks.length;
 
-  const listRows = (raw: string): Row[] => {
+  const listRow = (raw: string): Row => {
     const [, number] = raw.match(NUMBER_MARKER) ?? [];
-    return firstAndRest(
-      wrap(lex(raw.replace(LIST_MARKER, "")), maxLen - 4),
-      (tokens): Row => ({
-        kind: "list",
-        indent: 1,
-        tokens: startSentence(tokens),
-        marker: number ?? "-",
-      }),
-      (tokens): Row => ({ kind: "list", indent: 2, tokens }),
-    );
+    return {
+      kind: "list",
+      indent: 1,
+      tokens: startSentence(lex(raw.replace(LIST_MARKER, ""))),
+      marker: number ?? "-",
+    };
   };
 
   type SentenceScan = {
@@ -686,29 +628,24 @@ export function reshape(
   };
   const clauseStep = (s: SentenceScan, clause: Clause): SentenceScan => {
     const indent = s.first ? 0 : Math.max(1, clause.depth);
-    const rows = firstAndRest(
-      wrap(clause.tokens, maxLen - indent * 2),
-      (tokens): Row => ({
-        kind: "prose",
-        indent,
-        tokens: s.first ? startSentence(tokens) : tokens,
-      }),
-      (tokens): Row => ({ kind: "prose", indent: indent + 1, tokens }),
-    );
-    return { first: false, lastDepth: indent, rows: [...s.rows, ...rows] };
+    const row: Row = {
+      kind: "prose",
+      indent,
+      tokens: s.first ? startSentence(clause.tokens) : clause.tokens,
+    };
+    return { first: false, lastDepth: indent, rows: [...s.rows, row] };
   };
   const chunkStep = (s: SentenceScan, chunk: Chunk): SentenceScan => {
     if (!chunk.isAside) return splitClauses(chunk.tokens).reduce(clauseStep, s);
-    const indent = Math.min(s.lastDepth + 1, 3);
-    const rows = wrap(chunk.tokens, maxLen - indent * 2).map((tokens): Row => ({
+    const row: Row = {
       kind: "comment",
-      indent,
-      tokens,
-    }));
-    return { ...s, rows: [...s.rows, ...rows] };
+      indent: Math.min(s.lastDepth + 1, 3),
+      tokens: chunk.tokens,
+    };
+    return { ...s, rows: [...s.rows, row] };
   };
   const sentenceRows = (tokens: readonly Token[]): readonly Row[] =>
-    lengthOf(tokens) <= maxLen
+    lengthOf(tokens) <= splitLength
       ? [{ kind: "prose", indent: 0, tokens: startSentence(tokens) }]
       : splitOutAsides(tokens).reduce(chunkStep, {
           first: true,
@@ -743,7 +680,7 @@ export function reshape(
               ]
             : undefined,
         (group) =>
-          group.kind === "list" ? group.items.flatMap(listRows) : undefined,
+          group.kind === "list" ? group.items.map(listRow) : undefined,
       ],
       () => splitSentences(lex(g.text)).flatMap(sentenceRows),
     );

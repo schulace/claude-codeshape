@@ -24,7 +24,12 @@ const COLOR: Partial<Record<TokenClass, string>> = {
 };
 
 export const register: Register = (on, options) => {
-  const width = Math.max(24, Number(options?.width) || 76);
+  // sentences longer than this many characters are split into clauses
+  const splitLength = Math.max(24, Number(options?.width) || 76);
+  // a step on the surface's own type scale; monospace at the app's body size reads large
+  const SIZES = ["caption", "footnote", "body"] as const;
+  const size =
+    SIZES.find((s) => s === options?.textSize) ?? ("footnote" as const);
 
   on("ui.render", { component: "AssistantMessage" }, ($, e, next) => {
     const text = e.props.text;
@@ -67,11 +72,19 @@ export const register: Register = (on, options) => {
       );
     };
 
+    // One Box per row, in two columns. The left one holds the indent guides and a list
+    // marker and never shrinks; the right one holds the text, which the surface wraps at
+    // the window's width, so wrapped lines hang under the start of the clause and the
+    // guides show on its first line only.
     const drawRow = (row: Row, i: number) => {
-      const guides = "│ ".repeat(row.indent);
+      if (row.kind === "blank")
+        return (
+          <Text key={String(i)} mono size={size}>
+            {" "}
+          </Text>
+        );
       let body;
-      if (row.kind === "blank") body = " ";
-      else if (row.kind === "heading")
+      if (row.kind === "heading")
         body = [
           <Text key="h" color="permission">
             #{" "}
@@ -86,22 +99,24 @@ export const register: Register = (on, options) => {
             {rowText(row)}
           </Text>
         );
-      else {
-        const tokens = row.tokens.map(span);
-        body = row.marker
-          ? [
-              <Text key="m" color="inactive">
-                {row.marker + " "}
-              </Text>,
-              ...tokens,
-            ]
-          : tokens;
-      }
+      else body = row.tokens.map(span);
+      const guides = "│ ".repeat(row.indent);
       return (
-        <Text key={String(i)} mono>
-          <Text color="subtle">{guides}</Text>
-          {body}
-        </Text>
+        <Box key={String(i)} flexDirection="row">
+          {(guides || row.marker) && (
+            <Box flexShrink={0}>
+              <Text mono size={size}>
+                <Text color="subtle">{guides}</Text>
+                {row.marker && <Text color="inactive">{row.marker + " "}</Text>}
+              </Text>
+            </Box>
+          )}
+          <Box flexShrink={1}>
+            <Text mono size={size}>
+              {body}
+            </Text>
+          </Box>
+        </Box>
       );
     };
 
@@ -116,7 +131,7 @@ export const register: Register = (on, options) => {
               flexDirection="column"
               marginBottom={pi < parts.length - 1 ? 1 : 0}
             >
-              {reshape(part.text, width, totalBlocks).map(drawRow)}
+              {reshape(part.text, splitLength, totalBlocks).map(drawRow)}
             </Box>
           ),
         )}

@@ -1,13 +1,13 @@
 {
   "name": "codeshape",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "Draws Claude's prose like code: one sentence per line, indented clauses, colored keywords",
   "license": "MIT",
   "userConfig": {
     "width": {
       "type": "string",
-      "title": "Line width",
-      "description": "Characters per line before sentences are split into clauses",
+      "title": "Clause split length",
+      "description": "Sentences longer than this many characters are split into clauses; lines wrap at the window's width",
       "options": [
         "40",
         "56",
@@ -15,6 +15,13 @@
         "100"
       ],
       "default": "76"
+    },
+    "textSize": {
+      "type": "string",
+      "title": "Text size",
+      "description": "Size of the reshaped text, from smallest (caption) to the app's normal text size (body); the terminal has one size and ignores this",
+      "options": ["caption", "footnote", "body"],
+      "default": "footnote"
     }
   }
 }

@@ -33,6 +33,21 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 }
 
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`a clause is one row the surface wraps, not lines cut by hand (${surface})`, async ($) => {
+    const long = 'This clause is far longer than any line could be, with many words in it, going on and on past every width a window might have'
+    const ui = await $.ui.mount({
+      plugin: 'codeshape', surface, component: 'AssistantMessage',
+      props: { text: `${long} because the surface wraps it.`, isFirstOfReply: true },
+    })
+    const tree = JSON.stringify(await ui.find({ type: 'Box' }))
+    expect(tree).toContain('"flexDirection":"row"')
+    expect(tree).toContain('going on and on past every width a window might have') // never cut mid-clause
+    expect(tree).toContain('│ ') // the indented "because" clause has its guide
+    await ui.unmount()
+  })
+}
+
 test('summaries are left alone', async ($) => {
   const ui = await $.ui.mount({
     plugin: 'codeshape', surface: 'desktop', component: 'AssistantMessage',
