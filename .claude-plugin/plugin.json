@@ -1,0 +1,20 @@
+{
+  "name": "codeshape",
+  "version": "0.1.0",
+  "description": "Draws Claude's prose like code: one sentence per line, indented clauses, colored keywords",
+  "license": "MIT",
+  "userConfig": {
+    "width": {
+      "type": "string",
+      "title": "Line width",
+      "description": "Characters per line before sentences are split into clauses",
+      "options": [
+        "40",
+        "56",
+        "76",
+        "100"
+      ],
+      "default": "76"
+    }
+  }
+}

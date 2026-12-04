@@ -1,0 +1,6 @@
+{
+  "name": "codeshape",
+  "owner": { "name": "schulace" },
+  "metadata": { "description": "codeshape: Claude's replies drawn like code" },
+  "plugins": [{ "name": "codeshape", "source": "./" }]
+}
