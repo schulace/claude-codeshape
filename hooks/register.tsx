@@ -102,7 +102,8 @@ export const register: Register = (on, options) => {
       else body = row.tokens.map(span);
       const guides = "│ ".repeat(row.indent);
       return (
-        <Box key={String(i)} flexDirection="row">
+        // top-aligned so the guides and marker sit on a wrapped row's first line
+        <Box key={String(i)} flexDirection="row" alignItems="flex-start">
           {(guides || row.marker) && (
             <Box flexShrink={0}>
               <Text mono size={size}>

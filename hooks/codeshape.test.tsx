@@ -44,6 +44,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(tree).toContain('"flexDirection":"row"')
     expect(tree).toContain('going on and on past every width a window might have') // never cut mid-clause
     expect(tree).toContain('│ ') // the indented "because" clause has its guide
+    expect(tree).toContain('"alignItems":"flex-start"') // guides sit on a wrapped row's first line
     await ui.unmount()
   })
 }

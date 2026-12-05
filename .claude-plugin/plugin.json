@@ -1,6 +1,6 @@
 {
   "name": "codeshape",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Draws Claude's prose like code: one sentence per line, indented clauses, colored keywords",
   "license": "MIT",
   "userConfig": {
